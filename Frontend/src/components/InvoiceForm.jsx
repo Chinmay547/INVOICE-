@@ -1,249 +1,233 @@
-
 import { useState } from "react";
+import { motion } from "framer-motion";
+import Swal from "sweetalert2";
 import API, { updateInvoice, deleteInvoice } from "./services/api.services";
-import { SquarePen, Trash2, Check } from "lucide-react";
-
+import {
+  Trash2,
+  Plus,
+  FileText,
+  Download,
+  RefreshCcw,
+  Save,
+  Pencil,
+} from "lucide-react";
 
 const InvoiceForm = () => {
   const [customerName, setCustomerName] = useState("");
   const [invoiceDate, setInvoiceDate] = useState("");
   const [invoiceId, setInvoiceId] = useState("");
+
   const [items, setItems] = useState([
-    {
-      itemName: "",
-      quantity: 1,
-      price: 0,
-    },
+    { itemName: "", quantity: 1, price: 0 },
   ]);
 
-  const handleItemChange = (index, field, value) => {
-    const updatedItems = [...items];
-    updatedItems[index][field] = value;
-    setItems(updatedItems);
+  const showAlert = (title, icon = "success") => {
+    Swal.fire({
+      title,
+      icon,
+      timer: 1500,
+      showConfirmButton: false,
+    });
   };
 
   const addItem = () => {
-    setItems([
-      ...items,
-      {
-        itemName: "",
-        quantity: 1,
-        price: 0,
-      },
-    ]);
+    setItems([...items, { itemName: "", quantity: 1, price: 0 }]);
   };
 
-  const calculateTotal = () => {
-    return items.reduce((acc, item) => {
-      return acc + item.quantity * item.price;
-    }, 0);
+  const handleItemChange = (i, field, value) => {
+    const updated = [...items];
+    updated[i][field] = value;
+    setItems(updated);
   };
+
+  const calculateTotal = () =>
+    items.reduce((a, b) => a + b.quantity * b.price, 0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const invoiceData = {
-      customerName,
-      invoiceDate,
-      items,
-      totalAmount: calculateTotal(),
-    };
-
     try {
-      const response = await API.post("/invoices", invoiceData);
-      const generatedId = response.data._id || response.data.invoice?._id;
-      setInvoiceId(generatedId);
-      alert("Invoice Generated and Saved Successfully");
-    } catch (error) {
-      console.log(error);
-      alert("Error Saving Invoice");
+      const res = await API.post("/invoices", {
+        customerName,
+        invoiceDate,
+        items,
+        totalAmount: calculateTotal(),
+      });
+
+      setInvoiceId(res.data._id);
+      showAlert("Invoice Created 🚀");
+    } catch {
+      showAlert("Error Creating Invoice", "error");
     }
   };
 
   const handleUpdate = async () => {
-    if (!invoiceId) {
-      alert("Generate/Save the invoice first before updating.");
-      return;
-    }
-
-    const invoiceData = {
+    await updateInvoice(invoiceId, {
       customerName,
       invoiceDate,
       items,
       totalAmount: calculateTotal(),
-    };
+    });
 
-    try {
-      await updateInvoice(invoiceId, invoiceData);
-      alert("Invoice Updated Successfully");
-    } catch (error) {
-      console.log(error);
-      alert("Error Updating Invoice");
-    }
+    showAlert("Invoice Updated ✨");
   };
 
   const handleDelete = async () => {
-    if (!invoiceId) {
-      alert("No invoice to delete.");
-      return;
-    }
+    const confirm = await Swal.fire({
+      title: "Delete Invoice?",
+      icon: "warning",
+      showCancelButton: true,
+    });
 
-    if (!window.confirm("Are you sure you want to delete this invoice?")) {
-      return;
-    }
+    if (!confirm.isConfirmed) return;
 
-    try {
-      await deleteInvoice(invoiceId);
-      alert("Invoice Deleted Successfully");
-      handleReset();
-    } catch (error) {
-      console.log(error);
-      alert("Error Deleting Invoice");
-    }
+    await deleteInvoice(invoiceId);
+
+    setInvoiceId("");
+    setCustomerName("");
+    setInvoiceDate("");
+    setItems([{ itemName: "", quantity: 1, price: 0 }]);
+
+    showAlert("Deleted 🗑️");
   };
 
   const handleReset = () => {
     setInvoiceId("");
     setCustomerName("");
     setInvoiceDate("");
-    setItems([
-      {
-        itemName: "",
-        quantity: 1,
-        price: 0,
-      },
-    ]);
+    setItems([{ itemName: "", quantity: 1, price: 0 }]);
   };
 
-  const handleDownloadPDF = async () => {
-  try {
-    if (!invoiceId) {
-      alert("Generate invoice first");
-      return;
-    }
+  const handleDownload = () => {
+    if (!invoiceId) return showAlert("Generate invoice first", "warning");
 
     window.open(
       `http://localhost:5000/api/invoices/pdf/${invoiceId}`,
       "_blank"
     );
-  } catch (error) {
-    console.log(error);
-    alert("Failed to download PDF");
-  }
-};
+  };
 
   return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-6">
-      <div className="bg-mist-300 shadow-xl rounded-2xl p-8 w-full max-w-3xl">
-        <h1 className="text-3xl font-bold text-center mb-6 text-zinc-800">
-          Invoice Generator
-        </h1>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-gray-900 to-black flex items-center justify-center p-6">
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="relative grid md:grid-cols-2 gap-4">
+      {/* MAIN CARD */}
+      <motion.div
+        initial={{ opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="w-full max-w-5xl bg-white rounded-2xl shadow-2xl overflow-hidden"
+      >
+
+        {/* HEADER */}
+        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <FileText />
+            <h1 className="text-xl font-bold"> Invoice Genrator</h1>
+          </div>
+
+          {invoiceId && (
+            <span className="text-xs bg-white/20 px-3 py-1 rounded-full">
+              ID: {invoiceId.slice(0, 6)}...
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+
+          {/* CUSTOMER INFO */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="grid md:grid-cols-2 gap-4"
+          >
             <input
-              type="text"
+              className="input"
               placeholder="Customer Name"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              className="border border-gray-900 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400"
-              required
             />
 
             <input
               type="date"
+              className="input"
               value={invoiceDate}
               onChange={(e) => setInvoiceDate(e.target.value)}
-              className="border border-gray-900 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400"
-              required
             />
-          </div>
+          </motion.div>
 
-          <div className="space-y-4">
-            {items.map((item, index) => (
-              <div
-                key={index}
-                className="grid grid-cols-5 gap-2 rounded-xl"
+          {/* ITEMS */}
+          <div className="space-y-3">
+            {items.map((item, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="grid grid-cols-12 gap-2"
               >
+
                 <input
-                  type="text"
+                  className="col-span-5 input"
                   placeholder="Item Name"
                   value={item.itemName}
                   onChange={(e) =>
-                    handleItemChange(index, "itemName", e.target.value)
+                    handleItemChange(i, "itemName", e.target.value)
                   }
-                  className="border border-gray-900 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                  required
                 />
 
                 <input
+                  className="col-span-2 input"
                   type="number"
-                  placeholder="Quantity"
+                  placeholder="Qty"
                   value={item.quantity}
                   onChange={(e) =>
-                    handleItemChange(
-                      index,
-                      "quantity",
-                      Number(e.target.value)
-                    )
+                    handleItemChange(i, "quantity", Number(e.target.value))
                   }
-                  className="border border-gray-900 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                  required
                 />
 
                 <input
+                  className="col-span-3 input"
                   type="number"
                   placeholder="Price"
                   value={item.price}
                   onChange={(e) =>
-                    handleItemChange(
-                      index,
-                      "price",
-                      Number(e.target.value)
-                    )
+                    handleItemChange(i, "price", Number(e.target.value))
                   }
-                  className="border border-gray-900 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                  required
                 />
-
-                
 
                 <button
                   type="button"
-                  onClick={() => {
-                    if (items.length > 1) {
-                      setItems(items.filter((_, i) => i !== index));
-                    } else {
-                      alert("At least one item is required");
-                    }
-                  }}
-                  className="border border-red-500 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-red-400 flex items-center justify-center text-red-500 hover:bg-red-50 hover:text-red-700 transition"
+                  onClick={() =>
+                    setItems(items.filter((_, idx) => idx !== i))
+                  }
+                  className="col-span-2 bg-red-500 text-white rounded-lg flex items-center justify-center hover:bg-red-600"
                 >
-                  <Trash2 size={20} />
+                  <Trash2 size={18} />
                 </button>
-              </div>
+
+              </motion.div>
             ))}
           </div>
 
-          <div className="flex items-center justify-between border-b border-gray-300 pb-4 mb-4">
-            <h2 className="text-2xl font-semibold text-gray-700">
+          {/* TOTAL */}
+          <div className="flex justify-between items-center border-t pt-4">
+            <h2 className="text-2xl font-bold text-gray-800">
               Total: ₹{calculateTotal()}
             </h2>
+
             <button
               type="button"
               onClick={addItem}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer"
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
             >
-              Add Item
+              <Plus size={18} /> Add Item
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-3 items-center">
-            <button
-              type="submit"
-              className="bg-green-600 hover:bg-green-700 text-white font-medium px-5 py-3 rounded-xl transition cursor-pointer"
-            >
-              Generate Invoice
+          {/* ACTIONS */}
+          <div className="flex flex-wrap gap-3">
+
+            <button className="btn-green flex items-center gap-2">
+              <Save size={18} /> Generate
             </button>
 
             {invoiceId && (
@@ -251,47 +235,60 @@ const InvoiceForm = () => {
                 <button
                   type="button"
                   onClick={handleUpdate}
-                  className="bg-amber-500 hover:bg-amber-600 text-white font-medium px-5 py-3 rounded-xl transition cursor-pointer"
+                  className="btn-yellow flex items-center gap-2"
                 >
-                  Update Invoice
+                  <Pencil size={18} /> Update
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className="bg-rose-600 hover:bg-rose-700 text-white font-medium px-5 py-3 rounded-xl transition cursor-pointer"
+                  className="btn-red flex items-center gap-2"
                 >
-                  Delete Invoice
+                  <Trash2 size={18} /> Delete
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleDownloadPDF}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-5 py-3 rounded-xl transition cursor-pointer"
+                  onClick={handleDownload}
+                  className="btn-purple flex items-center gap-2"
                 >
-                  Download PDF
+                  <Download size={18} /> PDF
                 </button>
               </>
             )}
 
-            {(invoiceId || customerName || invoiceDate || items[0].itemName) && (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="bg-gray-500 hover:bg-gray-600 text-white font-medium px-5 py-3 rounded-xl transition cursor-pointer ml-auto"
-              >
-                Reset / New
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleReset}
+              className="btn-gray ml-auto flex items-center gap-2"
+            >
+              <RefreshCcw size={18} /> Reset
+            </button>
+
           </div>
         </form>
-      </div>
+      </motion.div>
+
+      {/* STYLES */}
+      <style>{`
+        .input {
+          width: 100%;
+          padding: 10px;
+          border: 1px solid #e5e7eb;
+          border-radius: 10px;
+          outline: none;
+        }
+
+        .btn-green { background:#16a34a; color:white; padding:10px 14px; border-radius:10px; }
+        .btn-yellow { background:#f59e0b; color:white; padding:10px 14px; border-radius:10px; }
+        .btn-red { background:#dc2626; color:white; padding:10px 14px; border-radius:10px; }
+        .btn-purple { background:#6366f1; color:white; padding:10px 14px; border-radius:10px; }
+        .btn-gray { background:#6b7280; color:white; padding:10px 14px; border-radius:10px; }
+      `}</style>
+
     </div>
   );
 };
 
 export default InvoiceForm;
-
-
-
-
